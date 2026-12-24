@@ -40,11 +40,19 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:11px}
 </style>
 </head>
 <body>
-<header><h1>Workmen Attendance & Payroll</h1><p>Daily attendance · Weekly off · Overtime · Monthly payslips</p></header>
-<nav class="no-print">
+<header id="appHeader" hidden><h1>Workmen Attendance & Payroll</h1><p>Daily attendance · Weekly off · Overtime · Monthly payslips</p></header>
+<div id="cloudBar" hidden><span id="cloudStatus">Not signed in</span><button class="secondary" id="signOutBtn">Sign out</button></div>
+<nav class="no-print" id="appNav" hidden>
 <button class="active" data-tab="attendance">Attendance</button><button data-tab="workers">Workers</button><button data-tab="payroll">Monthly payroll</button><button data-tab="reports">Reports & backup</button>
 </nav>
-<main>
+<div id="loginGate">
+<h2>Mill Attendance — Secure Login</h2>
+<p class="small">Sign in with the administrator email and password you created in Firebase.</p>
+<label>Email address</label><input id="loginEmail" type="email" autocomplete="username" placeholder="Your email">
+<label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Your password">
+<button class="primary" id="loginBtn">Sign in</button><p id="loginMessage" class="small" role="status"></p>
+</div>
+<main id="appMain" hidden>
 <section id="attendance" class="active">
  <div class="card">
   <h2>Daily attendance register</h2>
@@ -94,17 +102,58 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:11px}
 </section>
 <section id="reports">
  <div class="card"><h2>Monthly attendance report</h2><div class="grid"><div><label>Month</label><input id="reportMonth" type="month"></div><div><label>Department</label><select id="reportDept"><option value="">All departments</option></select></div></div><div class="actions"><button class="primary" id="makeReport">Generate report</button><button class="secondary" id="printReport">Print report</button></div><div class="tablewrap" id="reportResult"></div></div>
- <div class="card"><h2>Data backup</h2><p class="small">Your records are stored in this browser on this device. Export a backup regularly. Import a backup to restore records.</p><div class="actions"><button class="primary" id="exportData">Export backup</button><label class="secondary" style="display:inline-flex;align-items:center;cursor:pointer">Import backup<input id="importData" type="file" accept=".json,application/json" style="display:none"></label></div><p id="backupMessage" class="small"></p></div>
- <div class="notice">Important: This is a local-device app prototype. It does not sync between phones or computers. Keep exported backups safe. Confirm applicable wage, overtime and weekly-rest rules with your payroll administrator before paying wages.</div>
+ <div class="card"><h2>Data backup</h2><p class="small">Your records sync to your private Firebase cloud database when online. Export a backup regularly as an extra precaution.</p><div class="actions"><button class="primary" id="exportData">Export backup</button><label class="secondary" style="display:inline-flex;align-items:center;cursor:pointer">Import backup<input id="importData" type="file" accept=".json,application/json" style="display:none"></label></div><p id="backupMessage" class="small"></p></div>
+ <div class="notice">Cloud sync requires internet access. Keep exported backups as an extra precaution. Only your configured administrator account can access the cloud database. Confirm applicable wage, overtime and weekly-rest rules with your payroll administrator before paying wages.</div>
 </section>
-</main><footer>Workmen Attendance & Payroll · Local device version</footer>
+</main><footer>Workmen Attendance & Payroll · Firebase cloud version</footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAyeFeyeyMuNc_CkS3GWNxlkYUFhLsLmKW2Q",
+  authDomain: "mill-attendance-cloud-gt.firebaseapp.com",
+  projectId: "mill-attendance-cloud-gt",
+  storageBucket: "mill-attendance-cloud-gt.firebasestorage.app",
+  messagingSenderId: "398108456268",
+  appId: "1:398108456268:web:ddaa26f91c0a421d05cbe9",
+  measurementId: "G-N7HJ5F3YHJ"
+};
+firebase.initializeApp(firebaseConfig);
+const cloudAuth = firebase.auth();
+const cloudDb = firebase.firestore();
+</script>
+<style>
+#loginGate{max-width:440px;margin:32px auto;padding:18px;background:#fff;border:1px solid #dce3eb;border-radius:14px}
+#loginGate input{display:block;width:100%;margin:8px 0 14px}
+#cloudBar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#eaf2fa;padding:10px 14px;font-size:13px}
+#appMain[hidden],#appNav[hidden],#appHeader[hidden]{display:none!important}
+</style>
 <script>
 (()=>{
 const $=id=>document.getElementById(id),today=new Date(),ym=today.toISOString().slice(0,7),iso=today.toISOString().slice(0,10);
 $('attDate').value=iso;$('payMonth').value=ym;$('reportMonth').value=ym;
 let db={workers:[],attendance:{}};
 try{const x=JSON.parse(localStorage.getItem('workmenPayrollDB')||'null');if(x&&Array.isArray(x.workers)&&x.attendance)db=x}catch(e){}
-const save=()=>{localStorage.setItem('workmenPayrollDB',JSON.stringify(db));};
+let cloudReady=false,saveTimer=null;
+const save=()=>{
+  localStorage.setItem('workmenPayrollDB',JSON.stringify(db));
+  if(!cloudReady || !cloudAuth.currentUser) return;
+  $('cloudStatus').textContent='Saving to cloud…';
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    try{
+      await cloudDb.collection('millData').doc('main').set({
+        workers:db.workers, attendance:db.attendance,
+        updatedAt:firebase.firestore.FieldValue.serverTimestamp(),
+        updatedBy:cloudAuth.currentUser.uid
+      });
+      $('cloudStatus').textContent='Cloud synced · '+new Date().toLocaleTimeString();
+    }catch(err){
+      $('cloudStatus').textContent='Cloud save failed: '+err.message;
+    }
+  },500);
+};
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const active=()=>db.workers.filter(w=>w.active!=='no');
@@ -158,6 +207,42 @@ $('printReport').onclick=()=>window.print();
 $('exportData').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='workmen-payroll-backup-'+iso+'.json';a.click();URL.revokeObjectURL(url);$('backupMessage').textContent='Backup exported.';};
 $('importData').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.workers)||!x.attendance)throw Error();if(!confirm('Replace current local records with this backup?'))return;db=x;save();refresh();$('backupMessage').textContent='Backup imported successfully.';}catch(err){$('backupMessage').textContent='Invalid backup file.';}e.target.value='';};
 tabs();refresh();
+async function startSignedInApp(user){
+  $('loginGate').hidden=true;$('appHeader').hidden=false;$('appNav').hidden=false;$('appMain').hidden=false;$('cloudBar').hidden=false;
+  $('cloudStatus').textContent='Connecting to cloud…';
+  try{
+    const ref=cloudDb.collection('millData').doc('main');
+    const snap=await ref.get();
+    if(snap.exists){
+      const data=snap.data();
+      if(Array.isArray(data.workers)&&data.attendance){
+        db={workers:data.workers,attendance:data.attendance};
+        localStorage.setItem('workmenPayrollDB',JSON.stringify(db));
+      }
+      $('cloudStatus').textContent='Connected · cloud records loaded';
+    }else{
+      await ref.set({workers:db.workers,attendance:db.attendance,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid});
+      $('cloudStatus').textContent='Cloud ready · initial records uploaded';
+    }
+    cloudReady=true;refresh();
+  }catch(err){
+    cloudReady=false;
+    $('cloudStatus').textContent='Cloud connection failed: '+err.message;
+    alert('Could not load cloud records. Check internet and Firestore rules, then sign out and sign in again. Your existing device data has not been uploaded.');
+  }
+}
+$('loginBtn').onclick=async()=>{
+  $('loginMessage').textContent='Signing in…';
+  try{await cloudAuth.signInWithEmailAndPassword($('loginEmail').value.trim(),$('loginPassword').value);}
+  catch(err){$('loginMessage').textContent='Sign-in failed: '+err.message;}
+};
+$('signOutBtn').onclick=()=>cloudAuth.signOut();
+cloudAuth.onAuthStateChanged(user=>{
+  if(user){startSignedInApp(user);}
+  else{
+    cloudReady=false;$('appHeader').hidden=true;$('appNav').hidden=true;$('appMain').hidden=true;$('cloudBar').hidden=true;$('loginGate').hidden=false;
+  }
+});
 })();
 </script>
 <script>
