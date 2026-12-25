@@ -65,7 +65,7 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:11px}
    <div class="stat"><b id="countP">0</b><span>Present incl. WOP</span></div><div class="stat"><b id="countA">0</b><span>Absent</span></div><div class="stat"><b id="countOther">0</b><span>Other status</span></div>
   </div>
  </div>
- <div class="card"><div class="small" style="margin-bottom:8px">Status: P Present · A Absent · HD Half day · L Leave · WO Weekly off · WOP Weekly off worked</div><div id="attendanceRows"></div>
+ <div class="card"><div class="small" style="margin-bottom:8px">Status on regular days: P Present · A Absent · L Leave. On weekly-off days: WO Weekly off · WOP Weekly off worked.</div><div id="attendanceRows"></div>
   <div class="actions"><button class="primary" id="saveAttendance">Save attendance for this date</button><button class="secondary" id="markDefaults">Set each worker's weekly off</button></div>
   <p class="small" id="attMessage" aria-live="polite">Attendance changes are saved on this device when you tap Save.</p>
  </div>
@@ -181,7 +181,7 @@ function fillFilters(){let deps=[...new Set(db.workers.map(w=>w.dept).filter(Boo
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function renderAttendance(){
  let date=$('attDate').value,dep=$('attDept').value,ws=active().filter(w=>!dep||w.dept===dep);
- $('attendanceRows').innerHTML=ws.length?ws.map(w=>{let r=attendanceStatus(w,date);if(!r.status&&dayOf(date)===w.off)r={...r,status:'WO'};return `<div class="workerrow"><div><div class="workername">${esc(w.name)}</div><div class="tag">${esc(w.id)} · ${esc(w.dept||'No department')} · Off: ${esc(w.off)}</div></div><select data-status="${esc(w.id)}"><option value="" ${!r.status?'selected':''}>— Select status —</option>${['P','A','HD','L','WO','WOP'].map(s=>`<option value="${s}" ${r.status===s?'selected':''}>${s}</option>`).join('')}</select><input aria-label="OT hours for ${esc(w.name)}" data-ot="${esc(w.id)}" type="number" min="0" step=".5" value="${Number(r.ot||0)}" placeholder="OT hrs"></div>`}).join(''):'<p class="small">No active workers. Add workers in Worker registration.</p>';
+ $('attendanceRows').innerHTML=ws.length?ws.map(w=>{let r=attendanceStatus(w,date),isOff=dayOf(date)===w.off,options=isOff?['WO','WOP']:['P','A','L'];if(!options.includes(r.status))r={...r,status:isOff?'WO':''};return `<div class="workerrow"><div><div class="workername">${esc(w.name)}</div><div class="tag">${esc(w.id)} · ${esc(w.dept||'No department')} · Off: ${esc(w.off)}</div></div><select data-status="${esc(w.id)}"><option value="" ${!r.status?'selected':''}>— Select status —</option>${options.map(s=>`<option value="${s}" ${r.status===s?'selected':''}>${s}</option>`).join('')}</select><input aria-label="OT hours for ${esc(w.name)}" data-ot="${esc(w.id)}" type="number" min="0" step=".5" value="${Number(r.ot||0)}" placeholder="OT hrs"></div>`}).join(''):'<p class="small">No active workers. Add workers in Worker registration.</p>';
  updateCounts();
 }
 function readVisible(){let date=$('attDate').value;if(!date)return;db.attendance[date]=db.attendance[date]||{};document.querySelectorAll('[data-status]').forEach(s=>{let id=s.dataset.status,ot=document.querySelector(`[data-ot="${CSS.escape(id)}"]`),hours=Math.max(0,Number(ot?.value)||0);if(!s.value&&!hours){delete db.attendance[date][id];}else{db.attendance[date][id]={status:s.value,ot:hours};}});if(!Object.keys(db.attendance[date]).length)delete db.attendance[date];}
