@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173b63">
+<meta name="description" content="Workmen daily attendance and payroll calculator">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>Workmen Attendance & Payroll</title>
+<style>
+:root{--navy:#173b63;--blue:#245b91;--bg:#f3f6fa;--card:#fff;--line:#dce3eb;--text:#172536;--muted:#637387;--green:#18794e;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:18px 16px;position:sticky;top:0;z-index:5}
+header h1{font-size:19px;margin:0 0 4px}header p{margin:0;font-size:12px;opacity:.85}
+nav{display:flex;gap:7px;overflow:auto;padding:10px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:69px;z-index:4}
+nav button{white-space:nowrap;border:0;border-radius:8px;padding:10px 12px;background:#edf2f7;color:#28415d;font-weight:650}
+nav button.active{background:var(--navy);color:#fff}
+main{max-width:1000px;margin:auto;padding:14px}
+section{display:none}section.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:13px;box-shadow:0 2px 8px #1c35550a}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:15px;margin:0 0 9px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:var(--text);font:inherit;min-width:0}
+button.primary,.primary{background:var(--blue);color:#fff;border:0;border-radius:9px;padding:11px 14px;font-weight:700}
+button.secondary{background:#edf2f7;color:#233c58;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-weight:650}
+button.danger{background:#fff0ef;color:var(--red);border:1px solid #ffd2ce;border-radius:8px;padding:8px 10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.small{font-size:12px;color:var(--muted)}.statrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#f4f7fb;border-radius:10px;padding:11px}.stat b{display:block;font-size:20px}.stat span{font-size:11px;color:var(--muted)}
+.workerrow{display:grid;grid-template-columns:minmax(0,1fr) 112px 88px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.workerrow:last-child{border:0}.workername{font-weight:700}.tag{font-size:11px;color:var(--muted)}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:650}
+.att-report-wrap{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.att-report{border-collapse:separate;border-spacing:0;min-width:max-content;font-size:12px}.att-report th,.att-report td{text-align:center;padding:7px 8px;border-right:1px solid #e5eaf0;border-bottom:1px solid #e5eaf0}.att-report thead th{position:sticky;top:0;background:#edf2f7;z-index:2}.att-report .worker-col{position:sticky;left:0;min-width:155px;text-align:left;background:#fff;z-index:1}.att-report thead .worker-col{z-index:3;background:#e5edf6}.att-report .summary-col{background:#f6f8fb;font-weight:700}.att-report .status-P{color:#18794e;font-weight:800}.att-report .status-A{color:#b42318;font-weight:800}.att-report .status-WOP{color:#245b91;font-weight:800}.att-report .status-HD{color:#9a6700;font-weight:800}
+.notice{background:#fff8e6;border:1px solid #f2dfaa;padding:10px;border-radius:9px;font-size:12px;color:#684d13}
+.payslip{border:1px dashed #9aa9ba;padding:15px;border-radius:8px;background:#fff}
+.payslip .line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #e5eaf0}
+footer{text-align:center;padding:20px;color:var(--muted);font-size:11px}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr}.workerrow{grid-template-columns:minmax(0,1fr) 105px 76px}.workerrow select{padding:8px;font-size:13px}.workerrow input{padding:8px;font-size:13px}}
+@media print{header,nav,.no-print,footer{display:none!important}body{background:#fff}main{padding:0;max-width:none}section{display:none!important}section.printable{display:block!important}.card{box-shadow:none;border:0}.payslip{border:0}}
+</style>
+</head>
+<body>
+<header id="appHeader" hidden><h1>Workmen Attendance & Payroll</h1><p>Daily attendance · Weekly off · Overtime · Monthly payslips</p></header>
+<div id="cloudBar" hidden><span id="cloudStatus">Not signed in</span><button class="secondary" id="signOutBtn">Sign out</button></div>
+<nav class="no-print" id="appNav" hidden>
+<button class="active" data-tab="attendance">Attendance</button><button data-tab="workers">Workers</button><button data-tab="advances">Worker advances</button><button data-tab="payroll">Monthly payroll</button><button data-tab="reports">Reports & backup</button>
+</nav>
+<div id="loginGate">
+<h2>Mill Attendance — Secure Login</h2>
+<p class="small">Sign in with the administrator email and password you created in Firebase.</p>
+<label>Email address</label><input id="loginEmail" type="email" autocomplete="username" placeholder="Your email">
+<label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Your password">
+<button class="primary" id="loginBtn">Sign in</button><p id="loginMessage" class="small" role="status"></p>
+</div>
+<main id="appMain" hidden>
+<section id="attendance" class="active">
+ <div class="card">
+  <h2>Daily attendance register</h2>
+  <div class="grid">
+   <div><label>Attendance date</label><input id="attDate" type="date"></div>
+   <div><label>Department filter</label><select id="attDept"><option value="">All departments</option></select></div>
+  </div>
+  <div class="statrow" style="margin-top:12px">
+   <div class="stat"><b id="countP">0</b><span>Present incl. WOP</span></div><div class="stat"><b id="countA">0</b><span>Absent</span></div><div class="stat"><b id="countOther">0</b><span>Other status</span></div>
+  </div>
+ </div>
+ <div class="card"><div class="small" style="margin-bottom:8px">Status: P Present · A Absent · HD Half day · L Leave · WO Weekly off · WOP Weekly off worked</div><div id="attendanceRows"></div>
+  <div class="actions"><button class="primary" id="saveAttendance">Save attendance for this date</button><button class="secondary" id="markDefaults">Set each worker's weekly off</button></div>
+  <p class="small" id="attMessage" aria-live="polite">Attendance changes are saved on this device when you tap Save.</p>
+ </div>
+</section>
+<section id="workers">
+ <div class="card">
+  <h2>Worker registration</h2>
+  <input type="hidden" id="editId">
+  <div class="grid">
+   <div><label>Worker ID *</label><input id="workerId" placeholder="e.g. W001"></div>
+   <div><label>Worker name *</label><input id="workerName" placeholder="Full name"></div>
+   <div><label>Department</label><input id="workerDept" placeholder="e.g. Spinning"></div>
+   <div><label>Designation</label><input id="workerRole" placeholder="e.g. Operator"></div>
+   <div><label>Fixed daily wage (₹) *</label><input id="dailyWage" type="number" min="0" step=".01" placeholder="700"></div>
+   <div><label>OT rate per hour (₹)</label><input id="otRate" type="number" min="0" step=".01" value="0"></div>
+   <div><label>Weekly off day</label><select id="weeklyOff"><option>Sunday</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select></div>
+   <div><label>Active status</label><select id="workerActive"><option value="yes">Active</option><option value="no">Inactive</option></select></div>
+  </div>
+  <div class="actions"><button class="primary" id="saveWorker">Save worker</button><button class="secondary" id="clearWorker">Clear</button></div>
+  <p class="small" id="workerMessage"></p>
+ </div>
+ <div class="card"><h2>Registered workers <span class="small" id="workerCount"></span></h2><div class="tablewrap"><table><thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Daily wage</th><th>Weekly off</th><th>Action</th></tr></thead><tbody id="workerTable"></tbody></table></div></div>
+</section>
+<section id="advances">
+ <div class="card">
+  <h2>Give worker advance</h2>
+  <div class="grid">
+   <div><label>Worker</label><select id="advanceWorker"></select></div>
+   <div><label>Advance date</label><input id="advanceDate" type="date"></div>
+   <div><label>Advance amount (₹)</label><input id="advanceAmount" type="number" min="0.01" step="0.01" placeholder="1000"></div>
+   <div><label>Remarks (optional)</label><input id="advanceRemarks" placeholder="Reason / notes"></div>
+  </div>
+  <div class="actions"><button class="primary" id="saveAdvance">Save advance</button></div>
+  <p class="small" id="advanceMessage"></p>
+ </div>
+ <div class="card"><h2>Worker advance balances</h2><div class="tablewrap"><table><thead><tr><th>Worker ID</th><th>Name</th><th>Total given</th><th>Total deducted</th><th>Balance</th></tr></thead><tbody id="advanceBalanceTable"></tbody></table></div></div>
+ <div class="card"><h2>Advance register</h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>Worker</th><th>Amount</th><th>Remarks</th></tr></thead><tbody id="advanceTable"></tbody></table></div></div>
+</section>
+<section id="payroll">
+ <div class="card">
+  <h2>Monthly salary calculation</h2>
+  <div class="grid">
+   <div><label>Salary month</label><input id="payMonth" type="month"></div>
+   <div><label>Worker</label><select id="payWorker"></select></div>
+  </div>
+  <div class="actions"><button class="primary" id="calculatePay">Calculate payslip</button></div>
+  <p class="small">Normal paid days are Present + Half Day (0.5). Weekly-off work is paid separately at 1 × fixed daily wage. OT is separate.</p>
+ </div>
+ <div class="card" id="payslipArea"><h2>Payslip preview</h2><p class="small">Choose a worker and month, then calculate.</p></div>
+</section>
+<section id="reports">
+ <div class="card"><h2>Monthly attendance report</h2><div class="grid"><div><label>Month</label><input id="reportMonth" type="month"></div><div><label>Department</label><select id="reportDept"><option value="">All departments</option></select></div></div><div class="actions"><button class="primary" id="makeReport">Generate report</button><button class="secondary" id="printReport">Print report</button></div><div class="tablewrap" id="reportResult"></div></div>
+ <div class="card"><h2>Data backup</h2><p class="small">Your records sync to your private Firebase cloud database when online. Export a backup regularly as an extra precaution.</p><div class="actions"><button class="primary" id="exportData">Export backup</button><label class="secondary" style="display:inline-flex;align-items:center;cursor:pointer">Import backup<input id="importData" type="file" accept=".json,application/json" style="display:none"></label></div><p id="backupMessage" class="small"></p></div>
+ <div class="notice">Cloud sync requires internet access. Keep exported backups as an extra precaution. Only your configured administrator account can access the cloud database. Confirm applicable wage, overtime and weekly-rest rules with your payroll administrator before paying wages.</div>
+</section>
+</main><footer>Workmen Attendance & Payroll · Firebase cloud version</footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAeFyeyMuNc_CkS3GWNx1kYUfLhSLmKW2Q",
+  authDomain: "mill-attendance-cloud-gt.firebaseapp.com",
+  projectId: "mill-attendance-cloud-gt",
+  storageBucket: "mill-attendance-cloud-gt.firebasestorage.app",
+  messagingSenderId: "398108456268",
+  appId: "1:398108456268:web:ddaa26f91c0a421d05cbe9",
+  measurementId: "G-N7HJ5F3YHJ"
+};
+firebase.initializeApp(firebaseConfig);
+const cloudAuth = firebase.auth();
+const cloudDb = firebase.firestore();
+</script>
+<style>
+#loginGate{max-width:440px;margin:32px auto;padding:18px;background:#fff;border:1px solid #dce3eb;border-radius:14px}
+#loginGate input{display:block;width:100%;margin:8px 0 14px}
+#cloudBar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#eaf2fa;padding:10px 14px;font-size:13px}
+#appMain[hidden],#appNav[hidden],#appHeader[hidden]{display:none!important}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),today=new Date(),ym=today.toISOString().slice(0,7),iso=today.toISOString().slice(0,10);
+$('attDate').value=iso;$('payMonth').value=ym;$('reportMonth').value=ym;
+let db={workers:[],attendance:{},advances:[],advanceDeductions:{}};
+try{const x=JSON.parse(localStorage.getItem('workmenPayrollDB')||'null');if(x&&Array.isArray(x.workers)&&x.attendance)db={...x,advances:Array.isArray(x.advances)?x.advances:[],advanceDeductions:x.advanceDeductions||{}}}catch(e){}
+let cloudReady=false,saveTimer=null;
+const save=()=>{
+  localStorage.setItem('workmenPayrollDB',JSON.stringify(db));
+  if(!cloudReady || !cloudAuth.currentUser) return;
+  $('cloudStatus').textContent='Saving to cloud…';
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    try{
+      await cloudDb.collection('millData').doc('main').set({
+        workers:db.workers, attendance:db.attendance, advances:db.advances||[], advanceDeductions:db.advanceDeductions||{},
+        updatedAt:firebase.firestore.FieldValue.serverTimestamp(),
+        updatedBy:cloudAuth.currentUser.uid
+      });
+      $('cloudStatus').textContent='Cloud synced · '+new Date().toLocaleTimeString();
+    }catch(err){
+      $('cloudStatus').textContent='Cloud save failed: '+err.message;
+    }
+  },500);
+};
+const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const active=()=>db.workers.filter(w=>w.active!=='no');
+const dayOf=d=>days[new Date(d+'T12:00:00').getDay()];
+const getRec=(date,id)=>db.attendance[date]?.[id]||null;
+function attendanceStatus(w,date){let r=getRec(date,w.id);return r||{status:'',ot:0};}
+function tabs(){document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active',s.id===b.dataset.tab));});}
+function fillFilters(){let deps=[...new Set(db.workers.map(w=>w.dept).filter(Boolean))].sort();['attDept','reportDept'].forEach(id=>{let old=$(id).value;$(id).innerHTML='<option value="">All departments</option>'+deps.map(d=>`<option>${esc(d)}</option>`).join('');$(id).value=old;});}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderAttendance(){
+ let date=$('attDate').value,dep=$('attDept').value,ws=active().filter(w=>!dep||w.dept===dep);
+ $('attendanceRows').innerHTML=ws.length?ws.map(w=>{let r=attendanceStatus(w,date);if(!r.status&&dayOf(date)===w.off)r={...r,status:'WO'};return `<div class="workerrow"><div><div class="workername">${esc(w.name)}</div><div class="tag">${esc(w.id)} · ${esc(w.dept||'No department')} · Off: ${esc(w.off)}</div></div><select data-status="${esc(w.id)}"><option value="" ${!r.status?'selected':''}>— Select status —</option>${['P','A','HD','L','WO','WOP'].map(s=>`<option value="${s}" ${r.status===s?'selected':''}>${s}</option>`).join('')}</select><input aria-label="OT hours for ${esc(w.name)}" data-ot="${esc(w.id)}" type="number" min="0" step=".5" value="${Number(r.ot||0)}" placeholder="OT hrs"></div>`}).join(''):'<p class="small">No active workers. Add workers in Worker registration.</p>';
+ updateCounts();
+}
+function readVisible(){let date=$('attDate').value;if(!date)return;db.attendance[date]=db.attendance[date]||{};document.querySelectorAll('[data-status]').forEach(s=>{let id=s.dataset.status,ot=document.querySelector(`[data-ot="${CSS.escape(id)}"]`),hours=Math.max(0,Number(ot?.value)||0);if(!s.value&&!hours){delete db.attendance[date][id];}else{db.attendance[date][id]={status:s.value,ot:hours};}});if(!Object.keys(db.attendance[date]).length)delete db.attendance[date];}
+function updateCounts(){let vals=[...document.querySelectorAll('[data-status]')].map(s=>s.value);$('countP').textContent=vals.filter(s=>s==='P'||s==='WOP').length;$('countA').textContent=vals.filter(s=>s==='A').length;$('countOther').textContent=vals.filter(s=>!['P','WOP','A'].includes(s)).length;}
+$('attendanceRows').addEventListener('change',updateCounts);$('attendanceRows').addEventListener('input',updateCounts);
+$('attDate').onchange=renderAttendance;$('attDept').onchange=renderAttendance;
+$('saveAttendance').onclick=()=>{readVisible();save();$('attMessage').textContent='Saved attendance for '+$('attDate').value+'.';};
+$('markDefaults').onclick=()=>{document.querySelectorAll('[data-status]').forEach(s=>{let w=db.workers.find(x=>x.id===s.dataset.status);if(w&&dayOf($('attDate').value)===w.off)s.value='WO';});updateCounts();$('attMessage').textContent='Standard weekly offs marked as WO. You can change any worker status before saving.';};
+function clearWorker(){['editId','workerId','workerName','workerDept','workerRole'].forEach(id=>$(id).value='');$('dailyWage').value='';$('otRate').value='0';$('weeklyOff').value='Sunday';$('workerActive').value='yes';}
+$('clearWorker').onclick=clearWorker;
+$('saveWorker').onclick=()=>{
+ let id=$('workerId').value.trim(),name=$('workerName').value.trim(),wage=Number($('dailyWage').value);
+ if(!id||!name||$('dailyWage').value===''||!Number.isFinite(wage)||wage<0){$('workerMessage').textContent='Enter worker ID, name and a valid fixed daily wage.';return;}
+ let existing=db.workers.find(w=>w.id.toLowerCase()===id.toLowerCase()),editing=$('editId').value;
+ if(existing&&existing.id!==editing){$('workerMessage').textContent='That worker ID already exists.';return;}
+ let worker={id,name,dept:$('workerDept').value.trim(),role:$('workerRole').value.trim(),wage,otRate:Math.max(0,Number($('otRate').value)||0),off:$('weeklyOff').value,active:$('workerActive').value};
+ if(editing){let i=db.workers.findIndex(w=>w.id===editing);if(i>=0)db.workers[i]=worker;}else db.workers.push(worker);
+ save();clearWorker();refresh();$('workerMessage').textContent='Worker saved.';
+};
+function renderWorkers(){$('workerCount').textContent='('+db.workers.length+')';$('workerTable').innerHTML=db.workers.map(w=>`<tr><td>${esc(w.id)}</td><td>${esc(w.name)}${w.active==='no'?' (Inactive)':''}</td><td>${esc(w.dept)}</td><td>${money(w.wage)}</td><td>${esc(w.off)}</td><td><button class="secondary" data-edit="${esc(w.id)}">Edit</button></td></tr>`).join('')||'<tr><td colspan="6">No workers registered.</td></tr>';document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{let w=db.workers.find(x=>x.id===b.dataset.edit);$('editId').value=w.id;$('workerId').value=w.id;$('workerName').value=w.name;$('workerDept').value=w.dept||'';$('workerRole').value=w.role||'';$('dailyWage').value=w.wage;$('otRate').value=w.otRate||0;$('weeklyOff').value=w.off;$('workerActive').value=w.active||'yes';window.scrollTo({top:0,behavior:'smooth'});});}
+function renderPaySelect(){let old=$('payWorker').value;$('payWorker').innerHTML=active().map(w=>`<option value="${esc(w.id)}">${esc(w.id)} — ${esc(w.name)}</option>`).join('');if(active().some(w=>w.id===old))$('payWorker').value=old;}
+function deductionKey(month,id){return month+'|'+id;}
+function deductionsTotal(id,throughMonth=null){return Object.entries(db.advanceDeductions||{}).reduce((sum,[key,val])=>{let [m,wid]=key.split('|');return wid===id&&(!throughMonth||m<=throughMonth)?sum+(Number(val)||0):sum;},0);}
+function advancesTotal(id,throughDate=null){return (db.advances||[]).filter(a=>a.workerId===id&&(!throughDate||a.date<=throughDate)).reduce((sum,a)=>sum+(Number(a.amount)||0),0);}
+function renderAdvanceUI(){
+ let old=$('advanceWorker').value;
+ $('advanceWorker').innerHTML=active().map(w=>`<option value="${esc(w.id)}">${esc(w.id)} — ${esc(w.name)}</option>`).join('');
+ if(active().some(w=>w.id===old))$('advanceWorker').value=old;
+ $('advanceBalanceTable').innerHTML=db.workers.map(w=>{let given=advancesTotal(w.id),ded=deductionsTotal(w.id),bal=given-ded;return `<tr><td>${esc(w.id)}</td><td>${esc(w.name)}</td><td>${money(given)}</td><td>${money(ded)}</td><td><b>${money(bal)}</b></td></tr>`;}).join('')||'<tr><td colspan="5">No workers registered.</td></tr>';
+ $('advanceTable').innerHTML=[...(db.advances||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(a=>{let w=db.workers.find(x=>x.id===a.workerId);return `<tr><td>${esc(a.date)}</td><td>${esc(a.workerId)} — ${esc(w?.name||'')}</td><td>${money(a.amount)}</td><td>${esc(a.remarks||'-')}</td></tr>`;}).join('')||'<tr><td colspan="4">No advances recorded.</td></tr>';
+}
+$('advanceDate').value=iso;
+$('saveAdvance').onclick=()=>{let workerId=$('advanceWorker').value,date=$('advanceDate').value,amount=Number($('advanceAmount').value),remarks=$('advanceRemarks').value.trim();if(!workerId||!date||!Number.isFinite(amount)||amount<=0){$('advanceMessage').textContent='Select a worker, date and valid advance amount.';return;}db.advances=db.advances||[];db.advances.push({id:'ADV-'+Date.now(),workerId,date,amount,remarks});save();$('advanceAmount').value='';$('advanceRemarks').value='';renderAdvanceUI();$('advanceMessage').textContent='Advance saved and synced.';};
+
+function refresh(){fillFilters();renderAttendance();renderWorkers();renderPaySelect();renderAdvanceUI();}
+function calculatePayslip(){
+ let id=$('payWorker').value,month=$('payMonth').value,w=db.workers.find(x=>x.id===id);
+ if(!w||!month){$('payslipArea').innerHTML='<h2>Payslip preview</h2><p class="small">Add/select a worker and month.</p>';return;}
+ let [yy,mm]=month.split('-').map(Number),daysInMonth=new Date(yy,mm,0).getDate(),monthEnd=`${month}-${String(daysInMonth).padStart(2,'0')}`,present=0,half=0,wo=0,ot=0,leave=0,absent=0,weeklyOff=0;
+ for(let d=1;d<=daysInMonth;d++){let date=`${month}-${String(d).padStart(2,'0')}`,r=getRec(date,id);if(!r)continue;ot+=Number(r.ot)||0;switch(r.status){case'P':present++;break;case'HD':half++;break;case'WOP':wo++;break;case'WO':weeklyOff++;break;case'L':leave++;break;case'A':absent++;break;}}
+ let paidDays=present+half*.5,normal=paidDays*w.wage,weekPay=wo*w.wage,otPay=ot*(Number(w.otRate)||0),gross=normal+weekPay+otPay;
+ let priorMonth=new Date(yy,mm-1,0).toISOString().slice(0,7),priorIssued=advancesTotal(id,`${priorMonth}-31`),priorDeducted=deductionsTotal(id,priorMonth),previousBalance=Math.max(0,priorIssued-priorDeducted);
+ let monthStart=month+'-01',monthIssued=(db.advances||[]).filter(a=>a.workerId===id&&a.date>=monthStart&&a.date<=monthEnd).reduce((sum,a)=>sum+(Number(a.amount)||0),0);
+ let available=previousBalance+monthIssued,key=deductionKey(month,id),ded=Number(db.advanceDeductions?.[key]||0),net=gross-ded;
+ $('payslipArea').innerHTML=`<div class="payslip" id="printSlip"><h2 style="text-align:center">MONTHLY PAYSLIP</h2><p style="text-align:center">Salary month: ${esc(month)}</p><div class="line"><span>Worker</span><b>${esc(w.name)}</b></div><div class="line"><span>Worker ID</span><b>${esc(w.id)}</b></div><div class="line"><span>Department</span><b>${esc(w.dept||'-')}</b></div><div class="line"><span>Weekly off</span><b>${esc(w.off)}</b></div><h3 style="margin-top:14px">Attendance summary</h3>${[['Present days',present],['Half days',half],['Absent days',absent],['Leave days',leave],['Weekly offs',weeklyOff],['Weekly-off worked',wo],['OT hours',ot]].map(a=>`<div class="line"><span>${a[0]}</span><b>${a[1]}</b></div>`).join('')}<h3 style="margin-top:14px">Earnings</h3>${[['Normal wages ('+paidDays+' days)',normal],['Week-off work ('+wo+' days × '+money(w.wage)+')',weekPay],['Overtime ('+ot+' hrs × '+money(w.otRate||0)+')',otPay],['Gross earnings',gross]].map(a=>`<div class="line"><span>${a[0]}</span><b>${money(a[1])}</b></div>`).join('')}<h3 style="margin-top:14px">Advance details</h3>${[['Previous pending balance',previousBalance],['Advances given this month',monthIssued],['Total available advance',available],['Deducted this month',ded],['Remaining advance balance',available-ded]].map(a=>`<div class="line"><span>${a[0]}</span><b>${money(a[1])}</b></div>`).join('')}<div class="line"><span>Net payable</span><b>${money(net)}</b></div><div style="background:#eaf2fa;padding:13px;border-radius:8px;margin-top:12px"><div class="small">NET PAYABLE</div><div style="font-size:26px;font-weight:800">${money(net)}</div></div><p class="small">Fixed daily wage: ${money(w.wage)} · Week-off rate: 1× daily wage · OT rate: ${money(w.otRate||0)}/hour</p></div><div class="card no-print" style="margin-top:12px"><h3>Enter this month's advance deduction</h3><p class="small">Maximum available advance: ${money(available)}. Deduction cannot exceed gross salary or outstanding advance.</p><label>Deduction amount (₹)</label><input id="monthlyAdvanceDeduction" type="number" min="0" max="${Math.max(0,Math.min(available,gross))}" step="0.01" value="${ded}"><div class="actions"><button class="primary" id="saveMonthlyDeduction">Save deduction</button><button class="secondary" id="printSlipBtn">Print / Save as PDF</button></div><p class="small" id="deductionMessage"></p></div>`;
+ $('saveMonthlyDeduction').onclick=()=>{let amount=Number($('monthlyAdvanceDeduction').value);if(!Number.isFinite(amount)||amount<0){$('deductionMessage').textContent='Enter a valid deduction amount.';return;}if(amount>available){$('deductionMessage').textContent='Deduction cannot exceed total outstanding advance.';return;}if(amount>gross){$('deductionMessage').textContent='Deduction cannot exceed this worker’s gross salary.';return;}db.advanceDeductions=db.advanceDeductions||{};if(amount===0)delete db.advanceDeductions[key];else db.advanceDeductions[key]=amount;save();calculatePayslip();};
+ $('printSlipBtn').onclick=()=>window.print();
+}
+$('calculatePay').onclick=calculatePayslip;
+$('makeReport').onclick=()=>{
+ let month=$('reportMonth').value,dep=$('reportDept').value;if(!month)return;
+ let [yy,mm]=month.split('-').map(Number),n=new Date(yy,mm,0).getDate(),ws=active().filter(w=>!dep||w.dept===dep);
+ let dateHeads=Array.from({length:n},(_,i)=>{let d=i+1,dt=new Date(yy,mm-1,d);return `<th title="${dt.toLocaleDateString('en-IN',{weekday:'long'})}">${d}<br><span class="small">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dt.getDay()]}</span></th>`;}).join('');
+ let rows=ws.map(w=>{let c={P:0,A:0,HD:0,L:0,WO:0,WOP:0},ot=0,cells=[];for(let d=1;d<=n;d++){let date=`${month}-${String(d).padStart(2,'0')}`,r=getRec(date,w.id),status=r?.status||(dayOf(date)===w.off?'WO':''),hours=Number(r?.ot)||0;if(status&&Object.prototype.hasOwnProperty.call(c,status))c[status]++;ot+=hours;cells.push(`<td class="${status?'status-'+esc(status):''}" title="${hours?`OT: ${hours} hrs`:status}">${esc(status)}${hours?`<br><span class="small">${hours}h</span>`:''}</td>`);}return `<tr><td class="worker-col"><b>${esc(w.name)}</b><br><span class="small">${esc(w.id)} · ${esc(w.dept||'')}</span></td>${cells.join('')}<td class="summary-col">${c.P}</td><td class="summary-col">${c.A}</td><td class="summary-col">${c.HD}</td><td class="summary-col">${c.L}</td><td class="summary-col">${c.WO}</td><td class="summary-col">${c.WOP}</td><td class="summary-col">${ot}</td></tr>`;});
+ $('reportResult').innerHTML=`<p class="small">Scroll horizontally to see all dates. P = Present, A = Absent, HD = Half day, L = Leave, WO = Weekly off, WOP = Weekly off worked. OT hours appear below the status.</p><div class="att-report-wrap"><table class="att-report"><thead><tr><th class="worker-col">Workers</th>${dateHeads}<th> P </th><th>A</th><th>HD</th><th>L</th><th>WO</th><th>WOP</th><th>OT hrs</th></tr></thead><tbody>${rows.join('')||`<tr><td class="worker-col" colspan="${n+8}">No active workers found.</td></tr>`}</tbody></table></div>`;
+};
+$('printReport').onclick=()=>window.print();
+$('exportData').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='workmen-payroll-backup-'+iso+'.json';a.click();URL.revokeObjectURL(url);$('backupMessage').textContent='Backup exported.';};
+$('importData').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.workers)||!x.attendance)throw Error();if(!confirm('Replace current local records with this backup?'))return;db={...x,advances:Array.isArray(x.advances)?x.advances:[],advanceDeductions:x.advanceDeductions||{}};save();refresh();$('backupMessage').textContent='Backup imported successfully.';}catch(err){$('backupMessage').textContent='Invalid backup file.';}e.target.value='';};
+tabs();refresh();
+async function startSignedInApp(user){
+  $('loginGate').hidden=true;$('appHeader').hidden=false;$('appNav').hidden=false;$('appMain').hidden=false;$('cloudBar').hidden=false;
+  $('cloudStatus').textContent='Connecting to cloud…';
+  try{
+    const ref=cloudDb.collection('millData').doc('main');
+    const snap=await ref.get();
+    if(snap.exists){
+      const data=snap.data();
+      if(Array.isArray(data.workers)&&data.attendance){
+        db={...data,workers:data.workers,attendance:data.attendance,advances:Array.isArray(data.advances)?data.advances:[],advanceDeductions:data.advanceDeductions||{}};
+        localStorage.setItem('workmenPayrollDB',JSON.stringify(db));
+      }
+      $('cloudStatus').textContent='Connected · cloud records loaded';
+    }else{
+      await ref.set({workers:db.workers,attendance:db.attendance,advances:db.advances||[],advanceDeductions:db.advanceDeductions||{},updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid});
+      $('cloudStatus').textContent='Cloud ready · initial records uploaded';
+    }
+    cloudReady=true;refresh();
+  }catch(err){
+    cloudReady=false;
+    $('cloudStatus').textContent='Cloud connection failed: '+err.message;
+    alert('Could not load cloud records. Check internet and Firestore rules, then sign out and sign in again. Your existing device data has not been uploaded.');
+  }
+}
+$('loginBtn').onclick=async()=>{
+  $('loginMessage').textContent='Signing in…';
+  try{await cloudAuth.signInWithEmailAndPassword($('loginEmail').value.trim(),$('loginPassword').value);}
+  catch(err){$('loginMessage').textContent='Sign-in failed: '+err.message;}
+};
+$('signOutBtn').onclick=()=>cloudAuth.signOut();
+cloudAuth.onAuthStateChanged(user=>{
+  if(user){startSignedInApp(user);}
+  else{
+    cloudReady=false;$('appHeader').hidden=true;$('appNav').hidden=true;$('appMain').hidden=true;$('cloudBar').hidden=true;$('loginGate').hidden=false;
+  }
+});
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(err => console.log("Service worker registration failed", err));
+  });
+}
+</script>
+</body></html>
