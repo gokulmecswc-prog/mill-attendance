@@ -37,7 +37,38 @@ button.danger{background:#fff0ef;color:var(--red);border:1px solid #ffd2ce;borde
 .payslip .line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #e5eaf0}
 footer{text-align:center;padding:20px;color:var(--muted);font-size:11px}
 @media(max-width:520px){.grid{grid-template-columns:1fr 1fr}.workerrow{grid-template-columns:minmax(0,1fr) 95px 70px 84px}.workerrow select{padding:8px;font-size:13px}.workerrow input{padding:8px;font-size:13px}}
-@media print{header,nav,.no-print,footer{display:none!important}body{background:#fff}main{padding:0;max-width:none}section{display:none!important}section.printable{display:block!important}.card{box-shadow:none;border:0}.payslip{border:0}}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  @page payslipPage{size:A4 portrait;margin:15mm}
+  body.printing-payslip{font-size:12px!important}
+  body.printing-payslip main{max-width:760px!important;margin:0 auto!important;padding:0!important}
+  body.printing-payslip section{display:none!important}
+  body.printing-payslip section.printable{display:block!important}
+  body.printing-payslip #payroll .card{display:none!important}
+  body.printing-payslip #payroll #payslipArea{display:block!important;border:0!important;padding:0!important;margin:0!important;box-shadow:none!important}
+  body.printing-payslip #payroll #printSlip{display:block!important;border:1px solid #999!important;border-radius:0!important;padding:22px!important;background:#fff!important;page:payslipPage;break-inside:avoid}
+  body.printing-payslip #payroll #printSlip .line{padding:9px 0!important;border-bottom:1px solid #ddd!important}
+  body.printing-payslip #payroll #printSlip h2{text-align:center!important;font-size:20px!important}
+  body.printing-payslip #payroll #printSlip h3{margin-top:18px!important;border-bottom:1px solid #aaa;padding-bottom:5px}
+  body.printing-payslip #payroll #printSlip .small{color:#333!important}
+  body.printing-payslip #payroll #printSlip [style*="background:#eaf2fa"]{background:#fff!important;border:1px solid #aaa!important}
+  body.printing-payslip header,body.printing-payslip nav,body.printing-payslip footer{display:none!important}
+  header,nav,.no-print,footer{display:none!important}
+  body{background:#fff!important;color:#000!important;font-size:10px}
+  main{padding:0!important;margin:0!important;max-width:none!important}
+  section{display:none!important}
+  section.printable{display:block!important}
+  #reports .card{box-shadow:none!important;border:0!important;padding:0!important;margin:0!important}
+  #reports h2{font-size:16px;margin:0 0 8px}
+  #reports .grid,#reports .actions,#reports .small{display:none!important}
+  #reports .att-report-wrap{max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important}
+  #reports .att-report{width:100%!important;min-width:0!important;border-collapse:collapse!important;font-size:8px!important;table-layout:auto}
+  #reports .att-report th,#reports .att-report td{position:static!important;padding:3px 4px!important;border:1px solid #999!important;white-space:normal!important;color:#000!important;background:#fff!important}
+  #reports .att-report .worker-col{min-width:105px!important;text-align:left!important}
+  #reports .att-report .summary-col{font-weight:700}
+  .card{box-shadow:none!important}
+  .payslip{border:0!important}
+}
 </style>
 </head>
 <body>
@@ -117,7 +148,7 @@ footer{text-align:center;padding:20px;color:var(--muted);font-size:11px}
  <div class="card" id="payslipArea"><h2>Payslip preview</h2><p class="small">Choose a worker and month, then calculate.</p></div>
 </section>
 <section id="reports">
- <div class="card"><h2>Monthly attendance report</h2><div class="grid"><div><label>Month</label><input id="reportMonth" type="month"></div><div><label>Department</label><select id="reportDept"><option value="">All departments</option></select></div></div><div class="actions"><button class="primary" id="makeReport">Generate report</button><button class="secondary" id="printReport">Print report</button></div><div class="tablewrap" id="reportResult"></div></div>
+ <div class="card"><h2>Monthly attendance report</h2><div class="grid"><div><label>Month</label><input id="reportMonth" type="month"></div><div><label>Department</label><select id="reportDept"><option value="">All departments</option></select></div></div><div class="actions"><button class="primary" id="makeReport">Generate report</button><button class="secondary" id="printReport">Print / Save report as PDF</button></div><div class="tablewrap" id="reportResult"></div></div>
  <div class="card"><h2>Data backup</h2><p class="small">Your records sync to your private Firebase cloud database when online. Export a backup regularly as an extra precaution.</p><div class="actions"><button class="primary" id="exportData">Export backup</button><label class="secondary" style="display:inline-flex;align-items:center;cursor:pointer">Import backup<input id="importData" type="file" accept=".json,application/json" style="display:none"></label></div><p id="backupMessage" class="small"></p></div>
  <div class="notice">Cloud sync requires internet access. Keep exported backups as an extra precaution. Only your configured administrator account can access the cloud database. Confirm applicable wage, overtime and weekly-rest rules with your payroll administrator before paying wages.</div>
 </section>
@@ -228,7 +259,20 @@ function calculatePayslip(){
  let available=previousBalance+monthIssued,key=deductionKey(month,id),ded=Number(db.advanceDeductions?.[key]||0),net=gross-ded;
  $('payslipArea').innerHTML=`<div class="payslip" id="printSlip"><h2 style="text-align:center">MONTHLY PAYSLIP</h2><p style="text-align:center">Salary month: ${esc(month)}</p><div class="line"><span>Worker</span><b>${esc(w.name)}</b></div><div class="line"><span>Worker ID</span><b>${esc(w.id)}</b></div><div class="line"><span>Department</span><b>${esc(w.dept||'-')}</b></div><div class="line"><span>Weekly off</span><b>${esc(w.off)}</b></div><h3 style="margin-top:14px">Attendance summary</h3>${[['Present days',present],['Half days',half],['Absent days',absent],['Leave days',leave],['Weekly offs',weeklyOff],['Weekly-off worked',wo],['OT hours',ot]].map(a=>`<div class="line"><span>${a[0]}</span><b>${a[1]}</b></div>`).join('')}<h3 style="margin-top:14px">Earnings</h3>${[['Normal wages ('+paidDays+' days)',normal],['Week-off work ('+wo+' days × '+money(w.wage)+')',weekPay],['Overtime ('+ot+' hrs × '+money(w.otRate||0)+')',otPay],['Gross earnings',gross]].map(a=>`<div class="line"><span>${a[0]}</span><b>${money(a[1])}</b></div>`).join('')}<h3 style="margin-top:14px">Advance details</h3>${[['Previous pending balance',previousBalance],['Advances given this month',monthIssued],['Total available advance',available],['Deducted this month',ded],['Remaining advance balance',available-ded]].map(a=>`<div class="line"><span>${a[0]}</span><b>${money(a[1])}</b></div>`).join('')}<div class="line"><span>Net payable</span><b>${money(net)}</b></div><div style="background:#eaf2fa;padding:13px;border-radius:8px;margin-top:12px"><div class="small">NET PAYABLE</div><div style="font-size:26px;font-weight:800">${money(net)}</div></div><p class="small">Fixed daily wage: ${money(w.wage)} · Week-off rate: 1× daily wage · OT rate: ${money(w.otRate||0)}/hour</p></div><div class="card no-print" style="margin-top:12px"><h3>Enter this month's advance deduction</h3><p class="small">Maximum available advance: ${money(available)}. Deduction cannot exceed gross salary or outstanding advance.</p><label>Deduction amount (₹)</label><input id="monthlyAdvanceDeduction" type="number" min="0" max="${Math.max(0,Math.min(available,gross))}" step="0.01" value="${ded}"><div class="actions"><button class="primary" id="saveMonthlyDeduction">Save deduction</button><button class="secondary" id="printSlipBtn">Print / Save as PDF</button></div><p class="small" id="deductionMessage"></p></div>`;
  $('saveMonthlyDeduction').onclick=()=>{let amount=Number($('monthlyAdvanceDeduction').value);if(!Number.isFinite(amount)||amount<0){$('deductionMessage').textContent='Enter a valid deduction amount.';return;}if(amount>available){$('deductionMessage').textContent='Deduction cannot exceed total outstanding advance.';return;}if(amount>gross){$('deductionMessage').textContent='Deduction cannot exceed this worker’s gross salary.';return;}db.advanceDeductions=db.advanceDeductions||{};if(amount===0)delete db.advanceDeductions[key];else db.advanceDeductions[key]=amount;save();calculatePayslip();};
- $('printSlipBtn').onclick=()=>window.print();
+ $('printSlipBtn').onclick=()=>{
+  const payrollSection=$('payroll');
+  if(!$('printSlip')){alert('Please calculate the payslip first.');return;}
+  document.querySelectorAll('section').forEach(sec=>sec.classList.remove('printable'));
+  payrollSection.classList.add('printable');
+  document.body.classList.add('printing-payslip');
+  const cleanup=()=>{
+   payrollSection.classList.remove('printable');
+   document.body.classList.remove('printing-payslip');
+   window.removeEventListener('afterprint',cleanup);
+  };
+  window.addEventListener('afterprint',cleanup);
+  setTimeout(()=>window.print(),150);
+ };
 }
 $('calculatePay').onclick=calculatePayslip;
 $('makeReport').onclick=()=>{
@@ -238,7 +282,16 @@ $('makeReport').onclick=()=>{
  let rows=ws.map(w=>{let c={P:0,A:0,HD:0,L:0,WO:0,WOP:0},ot=0,cells=[];for(let d=1;d<=n;d++){let date=`${month}-${String(d).padStart(2,'0')}`,r=getRec(date,w.id),status=r?.status||(dayOf(date)===w.off?'WO':''),hours=Number(r?.ot)||0;if(status&&Object.prototype.hasOwnProperty.call(c,status))c[status]++;ot+=hours;cells.push(`<td class="${status?'status-'+esc(status):''}" title="${[r?.workedHours?`Worked: ${r.workedHours} hrs`:'',hours?`OT: ${hours} hrs`:status].filter(Boolean).join(' · ')}">${esc(status)}${r?.workedHours?`<br><span class="small">Worked ${Number(r.workedHours)}h</span>`:''}${hours?`<br><span class="small">OT ${hours}h</span>`:''}</td>`);}return `<tr><td class="worker-col"><b>${esc(w.name)}</b><br><span class="small">${esc(w.id)} · ${esc(w.dept||'')}</span></td>${cells.join('')}<td class="summary-col">${c.P}</td><td class="summary-col">${c.A}</td><td class="summary-col">${c.HD}</td><td class="summary-col">${c.L}</td><td class="summary-col">${c.WO}</td><td class="summary-col">${c.WOP}</td><td class="summary-col">${ot}</td></tr>`;});
  $('reportResult').innerHTML=`<p class="small">Scroll horizontally to see all dates. P = Present, A = Absent, HD = Half day, L = Leave, WO = Weekly off, WOP = Weekly off worked. OT hours appear below the status.</p><div class="att-report-wrap"><table class="att-report"><thead><tr><th class="worker-col">Workers</th>${dateHeads}<th> P </th><th>A</th><th>HD</th><th>L</th><th>WO</th><th>WOP</th><th>OT hrs</th></tr></thead><tbody>${rows.join('')||`<tr><td class="worker-col" colspan="${n+8}">No active workers found.</td></tr>`}</tbody></table></div>`;
 };
-$('printReport').onclick=()=>window.print();
+$('printReport').onclick=()=>{
+ let reportSection=$('reports');
+ if(!$('reportResult').querySelector('table')) $('makeReport').click();
+ if(!$('reportResult').querySelector('table')){alert('Please select a month and generate the report first.');return;}
+ document.querySelectorAll('section').forEach(sec=>sec.classList.remove('printable'));
+ reportSection.classList.add('printable');
+ const cleanup=()=>{reportSection.classList.remove('printable');window.removeEventListener('afterprint',cleanup);};
+ window.addEventListener('afterprint',cleanup);
+ setTimeout(()=>window.print(),150);
+};
 $('exportData').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='workmen-payroll-backup-'+iso+'.json';a.click();URL.revokeObjectURL(url);$('backupMessage').textContent='Backup exported.';};
 $('importData').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.workers)||!x.attendance)throw Error();if(!confirm('Replace current local records with this backup?'))return;db={...x,advances:Array.isArray(x.advances)?x.advances:[],advanceDeductions:x.advanceDeductions||{}};save();refresh();$('backupMessage').textContent='Backup imported successfully.';}catch(err){$('backupMessage').textContent='Invalid backup file.';}e.target.value='';};
 tabs();refresh();
